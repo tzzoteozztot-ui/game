@@ -34,8 +34,33 @@ function message(err: unknown): string {
   if (/rate limit|too many|security purposes/i.test(text)) return 'Слишком часто. Подождите минуту и попробуйте снова.';
   if (/expired|invalid|otp|token/i.test(text)) return 'Код не подошёл или устарел. Запросите новый.';
   if (/email/i.test(text)) return 'Проверьте адрес почты.';
-  if (/fetch|network|failed to/i.test(text)) return 'Нет связи с сервером. Проверьте интернет.';
+  if (/fetch|network|load failed|failed to|abort|timed? ?out/i.test(text)) {
+    // «Нет связи с сервером» — не то же самое, что «нет интернета»: бесплатный проект Supabase
+    // ставится на паузу после недели без запросов, и тогда его адрес перестаёт отвечать
+    return typeof navigator !== 'undefined' && navigator.onLine === false
+      ? 'Нет интернета. Проверьте связь и попробуйте снова.'
+      : 'Сервер аккаунта сейчас недоступен (возможно, облачный проект на паузе). Играйте без аккаунта — прогресс сохраняется на этом устройстве.';
+  }
   return 'Не получилось. Попробуйте ещё раз.';
+}
+
+/** Состояние облака перед входом: проект жив, интернета нет или сервер не отвечает */
+export type CloudCheck = 'ok' | 'offline' | 'unavailable';
+
+export async function checkCloud(): Promise<CloudCheck> {
+  if (!cloudEnabled) return 'unavailable';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    // Любой ответ сервера значит, что проект жив: у проекта на паузе не отвечает даже DNS
+    await fetch(`${SUPABASE_URL}/rest/v1/`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: ctrl.signal, cache: 'no-store' });
+    return 'ok';
+  } catch {
+    return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'unavailable';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function onUserChange(cb: (user: User | null) => void): () => void {

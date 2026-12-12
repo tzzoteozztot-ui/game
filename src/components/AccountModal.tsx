@@ -2,9 +2,9 @@
  * Account window for «Тёмный рубеж»: sign-in by a code from e-mail, sync status, sign-out.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { sendCode, verifyCode, signOut, signInWithGoogle } from '../cloud';
+import { checkCloud, CloudCheck, sendCode, verifyCode, signOut, signInWithGoogle } from '../cloud';
 
 export type SyncState = 'idle' | 'syncing' | 'ok' | 'error';
 
@@ -27,6 +27,15 @@ export function AccountModal({ user, syncState, onClose }: AccountModalProps) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cloud, setCloud] = useState<CloudCheck | 'checking'>('checking');
+
+  // Облачный проект Supabase на бесплатном тарифе засыпает после недели без запросов:
+  // проверяем сервер при открытии окна, чтобы не обещать вход, который сейчас не сработает
+  const check = () => {
+    setCloud('checking');
+    void checkCloud().then(setCloud);
+  };
+  useEffect(check, []);
 
   const input =
     'w-full min-h-[44px] px-3 rounded bg-[#121118] border border-[#383347] text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-500';
@@ -72,6 +81,16 @@ export function AccountModal({ user, syncState, onClose }: AccountModalProps) {
         onKeyDown={(e) => e.stopPropagation()}
       >
         <h2 className="text-xl font-black text-amber-300 tracking-wide mb-1 text-center">Аккаунт</h2>
+
+        {(cloud === 'offline' || cloud === 'unavailable') && (
+          <div className="rounded-md border border-amber-600/50 bg-amber-900/20 px-2.5 py-2 mb-3 text-[11px] leading-snug text-amber-100">
+            {cloud === 'offline' ? 'Нет интернета — вход недоступен.' : 'Сервер аккаунта сейчас недоступен — возможно, облачный проект на паузе.'}
+            <span className="block text-stone-300">Играйте без аккаунта: прогресс сохраняется на этом устройстве.</span>
+            <button type="button" onClick={check} className="mt-1 underline hover:no-underline">
+              Проверить снова
+            </button>
+          </div>
+        )}
 
         {user ? (
           <div className="flex flex-col gap-3 text-center">
