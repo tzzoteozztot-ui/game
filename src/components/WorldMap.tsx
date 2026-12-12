@@ -49,6 +49,7 @@ import { isDevMode } from '../devNotes';
 import { Scene, sceneFor, startTrigger, CAMP_SCENES } from '../campaign/dialogs';
 import { DialogBox } from './DialogBox';
 import { JournalPanel } from './JournalPanel';
+import { WorldFinale } from './WorldFinale';
 import { buildJournal } from '../campaign/journal';
 import { bakeTerrain, drawLive, loadExtras, hexAt, wx, wy, worldW, worldH, HW, P } from '../campaign/worldRender';
 import { sprites } from '../game/sprites';
@@ -121,6 +122,9 @@ export function WorldMap({ world, region, onChange, onBattle, onExit, onReset, o
   const [journalOpen, setJournalOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [dialog, setDialog] = useState<{ scene: Scene; then?: () => void } | null>(null);
+  const [finaleOpen, setFinaleOpen] = useState(false);
+  // Крепость последней главы: после её сцены показываем итоги похода
+  const finalFortress = region.next ? null : (region.objects.find((o) => o.kind === 'fortress') ?? null);
   const [slots, setSlots] = useState<(WorldSlot | null)[]>(() => loadSlots());
   const stRef = useRef(world);
   stRef.current = world;
@@ -280,16 +284,19 @@ export function WorldMap({ world, region, onChange, onBattle, onExit, onReset, o
   };
   // Пролог и сцены после побед (бой идёт в App, сюда возвращаемся уже с наградой)
   useEffect(() => {
-    if (dialog || notice || walking || campOpen || heroOpen || journalOpen || savesOpen) return;
+    if (dialog || notice || walking || campOpen || heroOpen || journalOpen || savesOpen || finaleOpen) return;
     const triggers = [startTrigger(region.id), ...region.objects.filter((o) => isCleared(world, o.id)).map((o) => `after:${o.id}`)];
+    const finalTrigger = finalFortress ? `after:${finalFortress.id}` : null;
     for (const t of triggers) {
       const sc = sceneFor(t, world.scenes, world.flags);
       if (sc) {
-        setDialog({ scene: sc });
+        // Сцена последней крепости закрывается — и открывается финал похода
+        setDialog({ scene: sc, then: t === finalTrigger ? () => setFinaleOpen(true) : undefined });
         return;
       }
     }
-  }, [world, region, dialog, notice, walking, campOpen, heroOpen, journalOpen, savesOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [world, region, dialog, notice, walking, campOpen, heroOpen, journalOpen, savesOpen, finaleOpen]);
 
   // ---------------------------------------------------------------- ход
   const walk = useCallback(
@@ -642,7 +649,12 @@ export function WorldMap({ world, region, onChange, onBattle, onExit, onReset, o
                 </button>
               </div>
             ) : (
-              <span>Пять артефактов горят. Поход пройден.</span>
+              <div className="flex items-center gap-3 flex-wrap">
+                <span>Пять артефактов горят. Поход пройден.</span>
+                <button className="px-3 py-1.5 rounded bg-amber-700/90 hover:bg-amber-600 text-white font-bold" onClick={() => setFinaleOpen(true)}>
+                  Итоги похода
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -889,6 +901,8 @@ export function WorldMap({ world, region, onChange, onBattle, onExit, onReset, o
         )}
 
         {dialog && <DialogBox scene={dialog.scene} onDone={closeDialog} />}
+
+        {finaleOpen && <WorldFinale world={world} region={region} onClose={() => setFinaleOpen(false)} onMenu={onExit} />}
 
         {confirmReset && (
           <div className="absolute inset-0 bg-black/60 flex items-center justify-center p-4 z-10">
