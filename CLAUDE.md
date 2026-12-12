@@ -21,6 +21,7 @@ Cursor, Claude Code) и команды сведены в [`AGENTS.md`](AGENTS.md
 | [`docs/GAME_RULES.md`](docs/GAME_RULES.md) | игровые правила и механики кратко, числа |
 | [`docs/SPRITES.md`](docs/SPRITES.md) | спрайты, иконки, картинки боя и карты |
 | [`docs/roadmap.md`](docs/roadmap.md) | дорожная карта |
+| [`docs/PROMPT.md`](docs/PROMPT.md) | стартовый промт для нового чата с ИИ |
 
 Лор, отчёты, аудиты, дизайн и пайплайн графики, промты для графических ИИ — остальные файлы и
 папки в `docs/`.
