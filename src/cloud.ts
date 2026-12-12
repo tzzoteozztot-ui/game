@@ -53,9 +53,14 @@ export async function checkCloud(): Promise<CloudCheck> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 5000);
   try {
-    // Любой ответ сервера значит, что проект жив: у проекта на паузе не отвечает даже DNS
-    await fetch(`${SUPABASE_URL}/rest/v1/`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: ctrl.signal, cache: 'no-store' });
-    return 'ok';
+    // Тот же запрос, что и у игры; 5xx (521 у Cloudflare) и обрыв — проект на паузе.
+    // Корень `/rest/v1/` не годится: он отвечает 401 ещё до проекта и выглядит как «жив»
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/progress?select=user_id&limit=1`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      signal: ctrl.signal,
+      cache: 'no-store',
+    });
+    return res.status < 500 ? 'ok' : 'unavailable';
   } catch {
     return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'unavailable';
   } finally {
